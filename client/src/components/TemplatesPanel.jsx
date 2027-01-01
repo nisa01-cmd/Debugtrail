@@ -8,6 +8,7 @@ export default function TemplatesPanel() {
   const [templates, setTemplates] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
   async function loadTemplates() {
@@ -51,8 +52,17 @@ export default function TemplatesPanel() {
   }
 
   async function handleDelete(id) {
-    await templatesApi.remove(id);
-    setTemplates((prev) => prev.filter((t) => t._id !== id));
+    if (!window.confirm('Delete this checklist template? This action cannot be undone.')) return;
+    setDeleting(true);
+    setError('');
+    try {
+      await templatesApi.remove(id);
+      setTemplates((prev) => prev.filter((t) => t._id !== id));
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not delete template');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -118,8 +128,9 @@ export default function TemplatesPanel() {
                 <button
                   type="button"
                   onClick={() => handleDelete(tpl._id)}
+                  disabled={deleting}
                   aria-label="Delete template"
-                  className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                  className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
