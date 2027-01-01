@@ -12,19 +12,22 @@
 5. [Local Setup & Installation](#local-setup--installation)
 6. [Environment Variables](#environment-variables)
 7. [API Documentation](#api-documentation)
-8. [End-to-End Usage & Verification](#end-to-end-usage--verification)
-9. [Troubleshooting](#troubleshooting)
-10. [Development Log](#development-log)
+8. [Screenshots](#screenshots)
+9. [End-to-End Usage & Verification](#end-to-end-usage--verification)
+10. [Testing & Known Limitations](#testing--known-limitations)
+11. [Code0 Usage Experience](#code0-usage-experience)
+12. [Troubleshooting](#troubleshooting)
+13. [Development Log](#development-log)
 
 ---
 
 ## Key Features
-* **Postmortem Logging (CRUD):** Record a bug's title, tech stack, exact error signature/stack trace, root cause, fix summary, status (`Suspected`, `Verified Fix`, `Regression Risk`), severity (`Low`, `Medium`, `High`, `Critical`), and tags.
-* **Recurring Hit Counter:** Increment a persistent counter (`Hit +1`) whenever you encounter the same bug again so you can spot frequent pain points.
-* **Search & Filtering:** Quickly filter logged postmortems by keyword search (`q`), status, or severity.
-* **Reusable Checklist Templates:** Create, view, and delete step-by-step debugging checklists grouped by tag (e.g., `#cors`, `#auth`, `#mongodb`).
-* **Input Validation & Safety:** Server-side payload validation powered by **Zod** and API rate limiting via `express-rate-limit`.
-* **Persistent Cloud Storage:** All postmortems, hit counts, and templates are persisted in **MongoDB Atlas**.
+- **Postmortem Logging (CRUD):** Record a bug's title, tech stack, exact error signature/stack trace, root cause, fix summary, status (`Suspected`, `Verified Fix`, `Regression Risk`), severity (`Low`, `Medium`, `High`, `Critical`), and tags.
+- **Recurring Hit Counter:** Increment a persistent counter (`Hit +1`) whenever you encounter the same bug again so you can spot frequent pain points.
+- **Search & Filtering:** Quickly filter logged postmortems by keyword search (`q`), status, or severity.
+- **Reusable Checklist Templates:** Create, view, and delete step-by-step debugging checklists grouped by tag (e.g., `#cors`, `#auth`, `#mongodb`).
+- **Input Validation & Safety:** Server-side payload validation powered by **Zod** and API rate limiting via `express-rate-limit`.
+- **Persistent Cloud Storage:** All postmortems, hit counts, and templates are persisted in **MongoDB Atlas**.
 
 ---
 
@@ -54,7 +57,12 @@ Debugtrail/
 │   │   └── index.css               # Tailwind CSS entry & base theme styles
 │   ├── vite.config.js              # Vite configuration with Tailwind plugin
 │   └── package.json
+├── docs/                           # UI screenshots for README
+│   ├── home.png
+│   └── templates.png
 ├── server/                         # Node.js + Express backend
+│   ├── scripts/
+│   │   └── smoke-test.js           # API CRUD + hit-counter smoke test script
 │   ├── src/
 │   │   ├── controllers/            # Request/response handlers
 │   │   ├── routes/                 # Express routes (/api/bugs, /api/templates)
@@ -185,6 +193,10 @@ VITE_API_URL=http://localhost:5000/api
 
 ---
 
+## Screenshots
+
+---
+
 ## End-to-End Usage & Verification
 
 To confirm everything is connected properly:
@@ -194,6 +206,55 @@ To confirm everything is connected properly:
 3. **Update Status:** Switch the status dropdown (e.g., from `Suspected` to `Verified Fix`).
 4. **Search & Filter:** Filter by keyword, status, or severity.
 5. **Test Templates:** Scroll to **Checklist Templates**, save a multi-step checklist, refresh the page (`F5`) to confirm persistence, then delete it using the trash icon.
+
+---
+
+## Testing & Known Limitations
+
+### Testing
+
+* **API Smoke Test:** Verified `GET /api/bugs`, `POST /api/bugs`, `POST /api/bugs/:id/hit`, `PATCH /api/bugs/:id`, and `DELETE /api/bugs/:id` (with automatic test-record cleanup) using `node .\scripts\smoke-test.js` inside `server/` against `http://localhost:5000`.
+* **Error-Handling Checks:** Verified via PowerShell `Invoke-RestMethod` that invalid MongoDB ObjectIds return `{"error":"Invalid ID format"}` and malformed JSON bodies return a JSON parse error without crashing the server.
+* **Manual Browser E2E Checks:** Verified postmortem creation, `Hit +1` persistence, status updates, search/filtering, delete confirmations, disabled button states during in-flight requests, page refresh persistence, and checklist template creation/deletion.
+
+### Known Limitations
+
+* **Single-Workspace App:** No authentication or multi-user permissions (built for individual/local postmortem tracking).
+* **Partial Update Defaults:** `updateBugSchema` derives from `createBugSchema.partial()`, so tightening partial `PATCH` schemas remains a follow-up item.
+* **Tag & Step Constraints:** Inputs over 10 tags can be truncated rather than rejected, and per-tag/per-step length ceilings can be stricter.
+* **In-Memory Rate Limiter:** Default `express-rate-limit` state resets on process restart and is not shared across replicas.
+* **No Template Edit Route:** Checklist templates support create, list, and delete only.
+
+---
+
+## Code0 Usage Experience
+
+Used the **Code0** VS Code extension across 4 activities during review and verification:
+
+1. **Backend Error-Handling & Middleware Review** (`server/src/app.js`, `server/src/controllers/bugController.js`)
+* **How Code0 helped:** Audited route ordering, `404` handling, Mongoose `CastError`, CORS, and rate limiting, flagging that `express.json()` parse errors set `err.status` while `errorHandler` checked `err.statusCode`.
+* **Independent verification:** Tested `/api/bugs/invalid-id` and malformed JSON (`{bad json`) with PowerShell `Invoke-RestMethod`.
+* **Outcome:** Confirmed existing `400`/`404` JSON error responses and documented the `err.statusCode ?? err.status` fallback improvement.
+
+
+2. **Zod Validation Schema Audit** (`server/src/validators/schemas.js`)
+* **How Code0 helped:** Audited bug and template schemas for length limits, trimming, tag normalization, and `PATCH` defaults, running a quick check on `createBugSchema.partial()`.
+* **Independent verification:** Cross-checked the findings against `server/src/validators/schemas.js` and `git status`.
+* **Outcome:** Recorded the partial-update default and tag-limit edge cases in documentation/limitations.
+
+
+3. **Delete Confirmation & In-Flight Button States Check** (`BugCard.jsx`, `TemplatesPanel.jsx`)
+* **How Code0 helped:** Checked whether confirmation prompts and disabled states during hit/delete requests were already in place, pointing to commit `1d5dda8`.
+* **Independent verification:** Spot-checked cancel/confirm delete and pending button states in the browser.
+* **Outcome:** Avoided redundant edits.
+
+
+4. **API Smoke-Test Script** (`server/scripts/smoke-test.js`)
+* **How Code0 helped:** Created a Node.js smoke-test script covering all five core `/api/bugs` operations with cleanup on failure, and ran `node --check` and `git diff --check`.
+* **Independent verification:** Executed `node .\scripts\smoke-test.js` in `server/` against a running API and MongoDB Atlas instance.
+* **Outcome:** Added repeatable CRUD and hit-tracking verification.
+
+
 
 ---
 
