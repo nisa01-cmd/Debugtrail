@@ -1,6 +1,28 @@
+import { useState } from 'react';
 import { Bug, Flame, Trash2 } from 'lucide-react';
 
 export default function BugCard({ bug, onHit, onStatusChange, onDelete }) {
+  const [actionPending, setActionPending] = useState(false);
+
+  async function handleHit() {
+    setActionPending(true);
+    try {
+      await onHit(bug._id);
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!window.confirm('Delete this postmortem? This action cannot be undone.')) return;
+    setActionPending(true);
+    try {
+      await onDelete(bug._id);
+    } finally {
+      setActionPending(false);
+    }
+  }
+
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -25,8 +47,9 @@ export default function BugCard({ bug, onHit, onStatusChange, onDelete }) {
 
           <button
             type="button"
-            onClick={() => onHit(bug._id)}
-            className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+            onClick={handleHit}
+            disabled={actionPending}
+            className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Flame className="h-3.5 w-3.5" />
             Hit +1 ({bug.hitCount})
@@ -34,9 +57,10 @@ export default function BugCard({ bug, onHit, onStatusChange, onDelete }) {
 
           <button
             type="button"
-            onClick={() => onDelete(bug._id)}
+            onClick={handleDelete}
+            disabled={actionPending}
             aria-label="Delete postmortem"
-            className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+            className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" />
           </button>

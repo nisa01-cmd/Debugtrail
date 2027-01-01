@@ -15,7 +15,11 @@ export function errorHandler(err, req, res, next) {
     return res.status(409).json({ error: 'Duplicate record already exists' });
   }
 
-  const status = err.statusCode || 500;
+  const candidateStatus = err.statusCode ?? err.status;
+  const status =
+    Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus <= 599
+      ? candidateStatus
+      : 500;
   res.status(status).json({
     error: status === 500 ? 'Internal server error' : err.message,
   });
